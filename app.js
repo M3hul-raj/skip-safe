@@ -1139,41 +1139,43 @@ function init() {
     }
   }, { passive: true });
 
-  // Android back gesture handling — single pushState, simple handler
-  history.pushState({ ss: true }, '', location.href);
-
-  window.addEventListener('popstate', () => {
-    // Always re-push to stay in the app
+  // Android/iOS installed PWA back gesture handling — leave normal browser tabs unintercepted
+  if (isStandalonePWA()) {
     history.pushState({ ss: true }, '', location.href);
 
-    // Close things in priority order
-    if (document.getElementById('dp-overlay').classList.contains('active')) {
-      closeDatePicker();
-      return;
-    }
-    const modal = document.getElementById('subject-modal');
-    if (modal && modal.classList.contains('active')) {
-      closeModal();
-      return;
-    }
-    if (isOverlayOpen()) {
-      closeActionOverlay();
-      return;
-    }
-    if (activeView === 'dashboard') {
-      switchView('today');
-      return;
-    }
+    window.addEventListener('popstate', () => {
+      // Always re-push to stay in the app
+      history.pushState({ ss: true }, '', location.href);
 
-    // Nothing to close — double-back to exit
-    const now = Date.now();
-    if (now - _lastBackTime < 2000) {
-      history.go(-(history.length));
-      return;
-    }
-    _lastBackTime = now;
-    toast('Press back again to exit');
-  });
+      // Close things in priority order
+      if (document.getElementById('dp-overlay').classList.contains('active')) {
+        closeDatePicker();
+        return;
+      }
+      const modal = document.getElementById('subject-modal');
+      if (modal && modal.classList.contains('active')) {
+        closeModal();
+        return;
+      }
+      if (isOverlayOpen()) {
+        closeActionOverlay();
+        return;
+      }
+      if (activeView === 'dashboard') {
+        switchView('today');
+        return;
+      }
+
+      // Nothing to close — double-back to exit
+      const now = Date.now();
+      if (now - _lastBackTime < 2000) {
+        history.go(-(history.length));
+        return;
+      }
+      _lastBackTime = now;
+      toast('Press back again to exit');
+    });
+  }
 
   // Initial render
   renderToday();
@@ -1200,6 +1202,16 @@ let _dpCallback = null;
 let _dpMin = null;
 let _dpMax = null;
 
+function isStandalonePWA() {
+  return Boolean(
+    (typeof window.matchMedia === 'function' && (
+      window.matchMedia('(display-mode: standalone)').matches ||
+      window.matchMedia('(display-mode: minimal-ui)').matches
+    )) ||
+    window.navigator?.standalone === true
+  );
+}
+
 function openDatePicker(initialDate, callback, opts = {}) {
   pickerDate = new Date(initialDate);
   pickerSelectedDate = new Date(initialDate);
@@ -1208,7 +1220,12 @@ function openDatePicker(initialDate, callback, opts = {}) {
   _dpMax = opts.max || null;
   renderDatePicker();
   document.getElementById('dp-overlay').classList.add('active');
-  history.pushState({ modal: 'dp' }, '');
+  if (isStandalonePWA()) history.pushState({ modal: 'dp' }, '');
+}
+
+function dismissDatePicker() {
+  if (isStandalonePWA() && history.state?.modal === 'dp') history.back();
+  else closeDatePicker();
 }
 
 function closeDatePicker() {
@@ -1263,8 +1280,7 @@ function renderDatePicker() {
       hapticTap();
       pickerSelectedDate = new Date(y, m, parseInt(cell.dataset.d));
       if (_dpCallback) _dpCallback(pickerSelectedDate);
-      if (history.state?.modal === 'dp') history.back();
-      else closeDatePicker();
+      dismissDatePicker();
     });
   });
 }
@@ -1278,8 +1294,7 @@ document.querySelector('.date-center').addEventListener('click', () => {
   });
 });
 document.getElementById('dp-overlay-bg').addEventListener('click', () => {
-  if (history.state?.modal === 'dp') history.back();
-  else closeDatePicker();
+  dismissDatePicker();
 });
 document.getElementById('dp-prev').addEventListener('click', () => {
   hapticTap();
