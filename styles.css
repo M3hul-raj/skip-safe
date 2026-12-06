@@ -29,9 +29,7 @@
   --safe: #22C55E;
   --safe-dim: rgba(34,197,94,0.08);
   --warn: #EAB308;
-  --warn-dim: rgba(234,179,8,0.08);
   --danger: #EF4444;
-  --danger-dim: rgba(239,68,68,0.08);
 
   --r: 14px;
   --r-sm: 8px;
@@ -1257,11 +1255,6 @@ html, body {
   background: var(--surface-3);
 }
 
-.pick-btn.done {
-  opacity: 0.35;
-  cursor: default;
-}
-
 .cancel-input {
   flex: 1;
   padding: 10px 12px;
@@ -1279,11 +1272,6 @@ html, body {
 
 .cancel-input:focus {
   border-color: var(--accent);
-}
-
-/* Chrome date picker fix */
-::-webkit-calendar-picker-indicator {
-  filter: invert(0.7);
 }
 
 /* ===== TOAST ===== */
@@ -1397,10 +1385,6 @@ html, body {
   cursor: pointer;
   color: var(--text);
   position: relative;
-}
-
-.dp-cell.empty {
-  visibility: hidden;
 }
 
 .dp-cell.muted {

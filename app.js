@@ -43,13 +43,13 @@ const PRESET_HOLIDAYS = new Map([
 ]);
 
 const SUBJECTS = {
-  MT204: { name: 'Constitution of India', code: 'MT204', short: 'COI', credits: 0, teacher: '\u2014', color: '#A78BFA' },
-  MA501: { name: 'Functional Analysis', code: 'MA501', short: 'FA', credits: 4, teacher: 'Dr. S. Padhi', color: '#67E8F9' },
-  MA502: { name: 'Number Theory', code: 'MA502', short: 'NT', credits: 4, teacher: 'Dr. N. Das', color: '#86EFAC' },
-  CA601: { name: 'Computer Graphics', code: 'CA601', short: 'CG', credits: 3, teacher: 'Dr. K. K. Senapati', color: '#60A5FA' },
-  CA630: { name: 'Crypto & Network Security', code: 'CA630', short: 'CNS', credits: 3, teacher: 'Dr. A. Bera', color: '#FB923C' },
-  CA635: { name: 'Natural Language Processing', code: 'CA635', short: 'NLP', credits: 3, teacher: 'Dr. Shruti Garg', color: '#F472B6' },
-  CA602: { name: 'CG Lab', code: 'CA602', short: 'CG Lab', credits: 1.5, teacher: 'Dr. K. K. Senapati', color: '#818CF8', isLab: true },
+  MT204: { name: 'Constitution of India', code: 'MT204', short: 'COI', teacher: '\u2014', color: '#A78BFA' },
+  MA501: { name: 'Functional Analysis', code: 'MA501', short: 'FA', teacher: 'Dr. S. Padhi', color: '#67E8F9' },
+  MA502: { name: 'Number Theory', code: 'MA502', short: 'NT', teacher: 'Dr. N. Das', color: '#86EFAC' },
+  CA601: { name: 'Computer Graphics', code: 'CA601', short: 'CG', teacher: 'Dr. K. K. Senapati', color: '#60A5FA' },
+  CA630: { name: 'Crypto & Network Security', code: 'CA630', short: 'CNS', teacher: 'Dr. A. Bera', color: '#FB923C' },
+  CA635: { name: 'Natural Language Processing', code: 'CA635', short: 'NLP', teacher: 'Dr. Shruti Garg', color: '#F472B6' },
+  CA602: { name: 'CG Lab', code: 'CA602', short: 'CG Lab', teacher: 'Dr. K. K. Senapati', color: '#818CF8' },
 };
 
 // Day of week: 0=Sun, 1=Mon, ..., 6=Sat
@@ -280,6 +280,10 @@ function calcStats(subj) {
 }
 
 
+function fmtSkips(n) {
+  return n === 0 ? 'No skips left!' : n === 1 ? '1 skip left' : `${n} skips left`;
+}
+
 // ===== RENDER: TODAY VIEW =====
 
 function renderToday() {
@@ -413,8 +417,10 @@ function renderToday() {
         </div>`;
       }
 
-      const skipsText = st.skips === 0 ? 'No skips left!'
-        : st.skips === 1 ? '1 skip left' : `${st.skips} skips left`;
+      const skipsText = fmtSkips(st.skips);
+      const hasRoom   = sl.room && sl.room !== '\u2014';
+      const locText   = sl.isLab ? (hasRoom ? sl.room : 'Lab') : (hasRoom ? `Room ${sl.room}` : '');
+      const metaText  = locText ? `${subj.code} \u00B7 ${locText}` : subj.code;
 
       const cls = ['class-card', st.risk];
       if (skipped)  cls.push('skipped');
@@ -428,7 +434,7 @@ function renderToday() {
             <span class="class-pct ${st.risk}">${st.pct.toFixed(1)}%</span>
           </div>
           <div class="class-bottom">
-            <span class="class-meta">${subj.code} \u00B7 ${sl.isLab ? 'Lab' : 'Room ' + sl.room}</span>
+            <span class="class-meta">${metaText}</span>
             <span class="class-skips">${skipsText}</span>
           </div>
         </div>
@@ -469,7 +475,7 @@ function renderToday() {
           </div>
           <div class="class-bottom">
             <span class="class-meta">${subj.code} \u00B7 Extra Class</span>
-            <span class="class-skips">${st.skips} skips left</span>
+            <span class="class-skips">${fmtSkips(st.skips)}</span>
           </div>
         </div>
         <button class="skip-btn${skipped ? ' skipped' : ''}" onclick="toggleSkip('${k}')">${skipped ? 'UNDO' : 'SKIP'}</button>
@@ -520,8 +526,7 @@ function renderDash() {
 
   document.getElementById('subject-list').innerHTML = data.map(({ c, s, st }) => {
     const barW = st.H > 0 ? Math.min(100, st.pct) : 100;
-    const txt  = st.skips === 0 ? 'No skips left!'
-      : st.skips === 1 ? '1 skip left' : `${st.skips} skips left`;
+    const txt  = fmtSkips(st.skips);
 
     return `<div class="subject-card ${st.risk}" onclick="openDetail('${c}')">
       <div class="subject-header">
@@ -547,8 +552,8 @@ function renderDash() {
 
 // ===== RENDER: SUBJECT DETAIL MODAL =====
 
-function openDetail(code) {
-  hapticTap();
+function openDetail(code, silent = false) {
+  if (!silent) hapticTap();
   const s     = SUBJECTS[code];
   const st    = calcStats(code);
   const modal = document.getElementById('subject-modal');
@@ -696,7 +701,7 @@ function showDotInfo(el) {
   } else {
     status = 'Attended'; statusClass = 'present'; statusIcon = '✓';
   }
-  if (isExtra && !state.cancellations.has(k)) statusClass = 'extra';
+  if (isExtra && !state.cancellations.has(k) && !state.absences.has(k)) statusClass = 'extra';
 
   // Build action buttons
   let actions = '';
@@ -706,6 +711,7 @@ function showDotInfo(el) {
   } else if (state.absences.has(k)) {
     actions = `<button class="dot-action safe" onclick="undoDotSkip('${k}')">Undo Skip</button>
                <button class="dot-action warn" onclick="toggleDotCancel('${k}')">Cancel Class</button>`;
+    if (isExtra) actions += ` <button class="dot-action danger" onclick="removeDotExtra('${k}')">Remove Extra</button>`;
   } else if (ds > today) {
     actions = `<button class="dot-action warn" onclick="toggleDotCancel('${k}')">Pre-cancel</button>`;
     if (isExtra) actions += ` <button class="dot-action danger" onclick="removeDotExtra('${k}')">Remove Extra</button>`;
@@ -740,28 +746,31 @@ function closeDotInfo() {
 }
 
 function toggleDotCancel(k) {
+  hapticTap();
   state.cancellations.add(k);
   state.absences.delete(k);
   save();
   toast('Class cancelled');
   const modal = document.getElementById('subject-modal');
-  openDetail(modal.dataset.subject);
+  openDetail(modal.dataset.subject, true);
 }
 
 function undoDotCancel(k) {
+  hapticTap();
   state.cancellations.delete(k);
   save();
   toast('Cancel undone');
   const modal = document.getElementById('subject-modal');
-  openDetail(modal.dataset.subject);
+  openDetail(modal.dataset.subject, true);
 }
 
 function undoDotSkip(k) {
+  hapticTap();
   state.absences.delete(k);
   save();
   toast('Skip undone');
   const modal = document.getElementById('subject-modal');
-  openDetail(modal.dataset.subject);
+  openDetail(modal.dataset.subject, true);
 }
 
 function markDotAbsent(k) {
@@ -770,7 +779,7 @@ function markDotAbsent(k) {
   save();
   toast('Marked as absent');
   const modal = document.getElementById('subject-modal');
-  openDetail(modal.dataset.subject);
+  openDetail(modal.dataset.subject, true);
 }
 
 function removeDotExtra(k) {
@@ -781,7 +790,7 @@ function removeDotExtra(k) {
   save();
   toast('Extra class removed');
   const modal = document.getElementById('subject-modal');
-  openDetail(modal.dataset.subject);
+  openDetail(modal.dataset.subject, true);
 }
 
 function addExtraClass() {
@@ -800,7 +809,7 @@ function addExtraClass() {
 
   const d = parse(ds);
   toast(`Extra class added — ${DAY_NAMES[d.getDay()]}, ${d.getDate()} ${MONTH_SHORT[d.getMonth()]}`);
-  openDetail(code);
+  openDetail(code, true);
 }
 
 
@@ -865,6 +874,7 @@ function showActionOverlay(mode, data) {
     } else if (isAbsent) {
       btns = `<button class="action-sheet-btn safe" onclick="overlayAction('undoSkip','${k}')">Undo Skip</button>
               <button class="action-sheet-btn warn" onclick="overlayAction('cancel','${k}')">Cancel Class</button>`;
+      if (isExtraKey) btns += ` <button class="action-sheet-btn danger" onclick="overlayAction('removeExtra','${k}')">Remove Extra</button>`;
     } else if (isFuture) {
       btns = `<button class="action-sheet-btn warn" onclick="overlayAction('cancel','${k}')">Pre-cancel</button>`;
       if (isExtraKey) btns += ` <button class="action-sheet-btn danger" onclick="overlayAction('removeExtra','${k}')">Remove Extra</button>`;
@@ -876,6 +886,7 @@ function showActionOverlay(mode, data) {
     btns += ` <button class="action-sheet-btn accent" onclick="overlayAction('addExtra','${subj}','${ds}')">+ Extra Class</button>`;
 
     sheet.innerHTML = `
+      <div class="drag-handle"></div>
       <div class="action-sheet-head">
         <div>
           <div class="action-sheet-title">${s.name}</div>
@@ -889,6 +900,7 @@ function showActionOverlay(mode, data) {
     const ds = data.ds;
     const d = viewDate;
     sheet.innerHTML = `
+      <div class="drag-handle"></div>
       <div class="action-sheet-head">
         <div>
           <div class="action-sheet-title">Add extra class</div>
@@ -988,9 +1000,6 @@ function toggleHoliday() {
   save();
   renderToday();
 }
-
-// cancelClass() removed — replaced by dot-based toggleDotCancel()
-
 
 // ===== EXPORT / IMPORT =====
 
