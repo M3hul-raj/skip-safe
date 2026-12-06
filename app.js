@@ -95,7 +95,7 @@ const MONTH_SHORT = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct'
 // ===== STATE =====
 
 let state = { absences: new Set(), cancellations: new Set(), customHolidays: new Set(), extras: new Set() };
-let viewDate   = new Date();
+let viewDate   = defaultViewDate();
 let activeView = 'today';
 let _toastTmr  = null;
 let _selectedDot = null;
@@ -201,6 +201,18 @@ function isWeekend(d)   { return d.getDay() === 0 || d.getDay() === 6; }
 function inSemester(ds) { return ds >= SEMESTER_START && ds <= SEMESTER_END; }
 function K(ds, subj, per) { return `${ds}|${subj}|${per}`; }
 
+function defaultViewDate() {
+  const today = fmt(new Date());
+  if (today < SEMESTER_START) return parse(SEMESTER_START);
+  if (today > SEMESTER_END) return parse(SEMESTER_END);
+  return new Date();
+}
+
+function fmtReadable(ds) {
+  const d = parse(ds);
+  return `${d.getDate()} ${MONTH_SHORT[d.getMonth()]} ${d.getFullYear()}`;
+}
+
 
 // ===== CALCULATION ENGINE =====
 
@@ -219,13 +231,15 @@ function getScheduled(subj, from, to) {
         }
       }
     }
-    // Also include extra classes on this date
-    const extras = findExtras(fmt(d), subj);
-    extras.forEach(ek => {
-      if (!state.cancellations.has(ek) && fmt(d) >= from && fmt(d) <= to) {
-        out.push({ ds: fmt(d), period: ek.split('|')[2], k: ek, isExtra: true });
-      }
-    });
+    // Also include in-semester extra classes on this date
+    if (inSemester(ds)) {
+      const extras = findExtras(ds, subj);
+      extras.forEach(ek => {
+        if (!state.cancellations.has(ek)) {
+          out.push({ ds, period: ek.split('|')[2], k: ek, isExtra: true });
+        }
+      });
+    }
     d = addDays(d, 1);
   }
   return out;
@@ -273,13 +287,35 @@ function renderToday() {
   const dow   = viewDate.getDay();
   const today = fmt(new Date());
   const isNow = ds === today;
+  const defDs = fmt(defaultViewDate());
+
+  // --- semester status notice (when outside semester bounds) ---
+  const noticeEl = document.getElementById('semester-notice');
+  if (noticeEl) {
+    if (today > SEMESTER_END) {
+      noticeEl.textContent = ds === SEMESTER_END
+        ? `Semester ended ${fmtReadable(SEMESTER_END)} \u00B7 Showing last day of classes`
+        : `Semester ended ${fmtReadable(SEMESTER_END)}`;
+      noticeEl.style.display = 'flex';
+    } else if (today < SEMESTER_START) {
+      noticeEl.textContent = ds === SEMESTER_START
+        ? `Semester starts ${fmtReadable(SEMESTER_START)} \u00B7 Showing first day of classes`
+        : `Semester starts ${fmtReadable(SEMESTER_START)}`;
+      noticeEl.style.display = 'flex';
+    } else {
+      noticeEl.style.display = 'none';
+    }
+  }
 
   // --- header ---
   document.getElementById('today-day').textContent = DAY_NAMES[dow];
   document.getElementById('today-date').textContent =
     `${viewDate.getDate()} ${MONTH_NAMES[viewDate.getMonth()]} ${viewDate.getFullYear()}`;
 
-  document.getElementById('go-today').style.display = isNow ? 'none' : 'inline-block';
+  const goTodayBtn = document.getElementById('go-today');
+  goTodayBtn.textContent = today > SEMESTER_END ? '\u21BB Last day'
+    : today < SEMESTER_START ? '\u21BB First day' : '\u21BB Today';
+  goTodayBtn.style.display = ds === defDs ? 'none' : 'inline-block';
 
   // --- elements ---
   const listEl    = document.getElementById('class-list');
@@ -469,8 +505,13 @@ function renderDash() {
   const week    = Math.max(1, Math.ceil(elapsed / 7));
   const totalW  = Math.ceil(totalD / 7);
 
+  const todayDs = fmt(now);
   document.getElementById('semester-fill').style.width = `${pct}%`;
-  document.getElementById('semester-text').textContent  = `Week ${week} of ${totalW} \u00B7 ${Math.round(pct)}% elapsed`;
+  document.getElementById('semester-text').textContent = todayDs > SEMESTER_END
+    ? `Week ${totalW} of ${totalW} \u00B7 Semester ended ${fmtReadable(SEMESTER_END)}`
+    : todayDs < SEMESTER_START
+      ? `Starts ${fmtReadable(SEMESTER_START)} \u00B7 0% elapsed`
+      : `Week ${week} of ${totalW} \u00B7 ${Math.round(pct)}% elapsed`;
 
   // Subject cards sorted by risk
   const data = Object.keys(SUBJECTS).map(c => ({ c, s: SUBJECTS[c], st: calcStats(c) }));
@@ -540,11 +581,11 @@ function openDetail(code) {
   // Calendar history
   renderCalendar(code);
 
-  // Extra class date input constraints
+  // Extra class default date clamped to semester bounds
   const ed = document.getElementById('extra-date-btn');
-  const dToday = new Date();
-  ed.dataset.ds = fmt(dToday);
-  ed.textContent = `${MONTH_SHORT[dToday.getMonth()]} ${dToday.getDate()}, ${dToday.getFullYear()}`;
+  const dDefault = defaultViewDate();
+  ed.dataset.ds = fmt(dDefault);
+  ed.textContent = `${MONTH_SHORT[dDefault.getMonth()]} ${dDefault.getDate()}, ${dDefault.getFullYear()}`;
 
   modal.dataset.subject = code;
   modal.classList.add('active');
@@ -750,6 +791,7 @@ function addExtraClass() {
   const ds    = document.getElementById('extra-date-btn').dataset.ds;
 
   if (!ds) { toast('Select a date'); return; }
+  if (!inSemester(ds)) { toast('Pick a date within the semester'); return; }
 
   const ek = nextExtraKey(ds, code);
 
@@ -784,7 +826,7 @@ function navDay(n) {
 }
 
 function goToday() {
-  viewDate = new Date();
+  viewDate = defaultViewDate();
   renderToday();
 }
 
@@ -1030,12 +1072,12 @@ function init() {
 
   load();
   migrateExtras();
-  viewDate = new Date();
+  viewDate = defaultViewDate();
 
-  // Brand logo tap — go to Today (current date)
+  // Brand logo tap — go to Today (or nearest in-semester date)
   document.querySelector('.nav-left').addEventListener('click', () => {
     if (activeView !== 'today') switchView('today');
-    viewDate = new Date();
+    viewDate = defaultViewDate();
     renderToday();
   });
 
@@ -1072,7 +1114,7 @@ function init() {
     openDatePicker(d, (selectedDate) => {
       btn.dataset.ds = fmt(selectedDate);
       btn.textContent = `${MONTH_SHORT[selectedDate.getMonth()]} ${selectedDate.getDate()}, ${selectedDate.getFullYear()}`;
-    });
+    }, { min: SEMESTER_START, max: SEMESTER_END });
   });
 
   // Export / Import
@@ -1155,11 +1197,15 @@ document.addEventListener('DOMContentLoaded', init);
 let pickerDate = new Date();
 let pickerSelectedDate = new Date();
 let _dpCallback = null;
+let _dpMin = null;
+let _dpMax = null;
 
-function openDatePicker(initialDate, callback) {
+function openDatePicker(initialDate, callback, opts = {}) {
   pickerDate = new Date(initialDate);
   pickerSelectedDate = new Date(initialDate);
   _dpCallback = callback;
+  _dpMin = opts.min || null;
+  _dpMax = opts.max || null;
   renderDatePicker();
   document.getElementById('dp-overlay').classList.add('active');
   history.pushState({ modal: 'dp' }, '');
@@ -1168,6 +1214,8 @@ function openDatePicker(initialDate, callback) {
 function closeDatePicker() {
   document.getElementById('dp-overlay').classList.remove('active');
   _dpCallback = null;
+  _dpMin = null;
+  _dpMax = null;
 }
 
 function renderDatePicker() {
@@ -1196,6 +1244,7 @@ function renderDatePicker() {
     
     const ds = `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
     if (isHoliday(ds)) cls += ' holiday';
+    if ((_dpMin && ds < _dpMin) || (_dpMax && ds > _dpMax)) cls += ' muted';
 
     html += `<div class="${cls}" data-d="${d}">${d}</div>`;
   }

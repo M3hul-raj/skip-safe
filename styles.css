@@ -152,6 +152,34 @@ html, body {
   display: flex;
 }
 
+/* ===== SEMESTER STATUS NOTICE ===== */
+.semester-notice {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 12px;
+  margin-bottom: 12px;
+  background: rgba(234,179,8,0.08);
+  border: 1px solid rgba(234,179,8,0.28);
+  border-radius: var(--r-sm);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text);
+  text-align: center;
+  line-height: 1.4;
+  flex-shrink: 0;
+}
+
+.semester-notice::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--warn);
+  flex-shrink: 0;
+}
+
 /* ===== TODAY HEADER ===== */
 .today-header {
   display: flex;
