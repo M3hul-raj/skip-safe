@@ -12,6 +12,8 @@ function hapticTap() {
 const SEMESTER_START = '2026-07-27';
 const SEMESTER_END   = '2026-11-12';
 const THRESHOLD      = 0.75;
+const THRESHOLD_PCT  = Math.round(THRESHOLD * 1000) / 10;
+const WARNING_PCT    = Math.max(0, Math.round((THRESHOLD_PCT - 5) * 10) / 10);
 
 const PRESET_HOLIDAYS = new Map([
   ['2026-08-15', 'Independence Day'],
@@ -249,17 +251,18 @@ function calcStats(subj) {
   const skips      = Math.max(0, R - mustAttend - plannedMiss);
 
   let risk;
-  if (pct >= 75) {
+  if (pct >= THRESHOLD_PCT) {
     risk = 'safe';
-  } else if (pct >= 70) {
+  } else if (pct >= WARNING_PCT) {
     risk = 'warning';
   } else {
     risk = 'danger';
   }
 
-  const isRecoveryImpossible = mustAttend > (R - plannedMiss);
+  const isRecoveryImpossible = mustAttend > R;
+  const isOverBudget = !isRecoveryImpossible && mustAttend > (R - plannedMiss);
 
-  return { H, A, missed, R, pct, mustAttend, skips, risk, isRecoveryImpossible };
+  return { H, A, missed, R, pct, mustAttend, plannedMiss, skips, risk, isRecoveryImpossible, isOverBudget };
 }
 
 
@@ -493,7 +496,7 @@ function renderDash() {
       </div>
       <div class="subject-bar"><div class="bar-bg">
         <div class="bar-fill ${st.risk}" style="width:${barW}%"></div>
-        <div class="bar-threshold" style="left:75%"></div>
+        <div class="bar-threshold" style="left:${THRESHOLD_PCT}%"></div>
       </div></div>
       <div class="subject-reason ${st.risk}">${txt}</div>
     </div>`;
@@ -520,13 +523,15 @@ function openDetail(code) {
       <div class="modal-stat"><span class="modal-stat-value">${st.pct.toFixed(1)}%</span><span class="modal-stat-label">Current</span></div>
       <div class="modal-stat ${st.risk}"><span class="modal-stat-value">${st.skips}</span><span class="modal-stat-label">Skips Left</span></div>
       <div class="modal-stat"><span class="modal-stat-value">${st.R}</span><span class="modal-stat-label">Remaining</span></div>
-      <div class="modal-stat${st.isRecoveryImpossible ? ' danger' : ''}"><span class="modal-stat-value">${st.mustAttend}</span><span class="modal-stat-label">Must Attend</span></div>
+      <div class="modal-stat${(st.isRecoveryImpossible || st.isOverBudget) ? ' danger' : ''}"><span class="modal-stat-value">${st.mustAttend}</span><span class="modal-stat-label">Must Attend</span></div>
     </div>
     <div class="modal-explain">
       ${st.isRecoveryImpossible
-        ? `<span class="danger-text">Reaching 75% is no longer possible this semester. You would need to attend <strong>${st.mustAttend}</strong> of <strong>${st.R}</strong> remaining classes.</span>`
-        : `Out of <strong>${st.R}</strong> remaining classes, you must attend at least
-      <strong>${st.mustAttend}</strong> to stay above 75%.
+        ? `<span class="danger-text">Reaching ${THRESHOLD_PCT}% is no longer possible this semester. You would need to attend <strong>${st.mustAttend}</strong> of <strong>${st.R}</strong> remaining classes.</span>`
+        : st.isOverBudget
+          ? `<span class="danger-text">Your <strong>${st.plannedMiss}</strong> planned future ${st.plannedMiss === 1 ? 'skip' : 'skips'} would drop you below ${THRESHOLD_PCT}%. You must attend <strong>${st.mustAttend}</strong> of <strong>${st.R}</strong> remaining classes \u2014 undo at least <strong>${st.mustAttend - (st.R - st.plannedMiss)}</strong>.</span>`
+          : `Out of <strong>${st.R}</strong> remaining classes, you must attend at least
+      <strong>${st.mustAttend}</strong> to stay at or above ${THRESHOLD_PCT}%.${st.plannedMiss > 0 ? ` (<strong>${st.plannedMiss}</strong> already marked skipped.)` : ''}
       ${st.skips > 0
         ? ` You can safely skip <strong>${st.skips}</strong> more.`
         : ' <span class="danger-text">You cannot skip any more classes.</span>'}`}
