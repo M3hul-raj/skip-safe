@@ -6,7 +6,7 @@ An offline-first, exception-based attendance risk calculator built as a Progress
 
 **[Launch Live App →](https://m3hul-raj.github.io/skip-safe/)**
 
-![Version](https://img.shields.io/badge/version-1.0.9-00599C?style=flat-square)
+![Version](https://img.shields.io/badge/version-1.1.0-00599C?style=flat-square)
 ![PWA Ready](https://img.shields.io/badge/PWA-ready-00C853?style=flat-square)
 ![Stack](https://img.shields.io/badge/stack-vanilla%20JS-F7DF1E?style=flat-square&logo=javascript&logoColor=black)
 [![License: MIT](https://img.shields.io/badge/license-MIT-20232A?style=flat-square)](LICENSE)
@@ -96,7 +96,7 @@ Skip Safe is a PWA — no App Store or Google Play install required:
 - **Frontend:** Vanilla HTML5, CSS3, and JavaScript (no framework, zero npm/JS dependencies)
 - **Styling:** Custom mobile-first CSS with responsive centering on desktop (`max-width: 560px`)
 - **Fonts:** [Inter](https://fonts.google.com/specimen/Inter) and [JetBrains Mono](https://fonts.google.com/specimen/JetBrains+Mono) loaded via Google Fonts
-- **PWA:** `manifest.json` (v1.0.9) + Service Worker (`sw.js`) with network-first caching for app assets and offline fallback
+- **PWA:** `manifest.json` (v1.1.0) + Service Worker (`sw.js`) with network-first caching for app assets and offline fallback
 - **Storage:** Client-side `localStorage` with key-format validation on load and backup import; no backend server
 - **Tests:** Node.js built-in `node:test` runner (`tests/app.test.js`)
 - **Deployment:** GitHub Pages (auto-deploy on push to `main`)

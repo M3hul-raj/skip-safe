@@ -1,4 +1,4 @@
-const CACHE = 'skipsafe-v1.0.9';
+const CACHE = 'skipsafe-v1.1.0';
 const ASSETS = [
   './',
   './index.html',
