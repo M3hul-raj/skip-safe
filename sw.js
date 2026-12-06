@@ -44,7 +44,13 @@ self.addEventListener('fetch', e => {
           return res;
         }
         return caches.match(e.request).then(cached => cached || res);
-      }).catch(() => caches.match(e.request))
+      }).catch(() => caches.match(e.request).then(cached => {
+        if (cached) return cached;
+        if (e.request.mode === 'navigate') {
+          return caches.match('./index.html').then(shell => shell || Response.error());
+        }
+        return Response.error();
+      }))
     );
   } else {
     // Cache-first for external resources (fonts, etc.)
@@ -56,7 +62,7 @@ self.addEventListener('fetch', e => {
             caches.open(CACHE).then(c => c.put(e.request, clone));
           }
           return res;
-        });
+        }).catch(() => Response.error());
       })
     );
   }
