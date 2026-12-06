@@ -102,19 +102,35 @@ let _lastBackTime = 0;
 
 // ===== PERSISTENCE =====
 
-/** Sanitise an array from untrusted sources — keep only strings. */
-const stringsOnly = arr => Array.isArray(arr) ? arr.filter(x => typeof x === 'string') : [];
+const DATE_KEY_RE  = /^\d{4}-\d{2}-\d{2}$/;
+const CLASS_KEY_RE = /^\d{4}-\d{2}-\d{2}\|[A-Za-z0-9_-]+\|[A-Za-z0-9_-]+$/;
+const EXTRA_KEY_RE = /^\d{4}-\d{2}-\d{2}\|[A-Za-z0-9_-]+\|EXTRA(?:-[1-9]\d*)?$/;
+
+function isValidDateKey(s) {
+  return typeof s === 'string' && DATE_KEY_RE.test(s) && fmt(parse(s)) === s;
+}
+
+function isValidClassKey(s) {
+  return typeof s === 'string' && CLASS_KEY_RE.test(s) && isValidDateKey(s.slice(0, 10));
+}
+
+function isValidExtraKey(s) {
+  return typeof s === 'string' && EXTRA_KEY_RE.test(s) && isValidDateKey(s.slice(0, 10));
+}
+
+/** Sanitise an array from untrusted sources using a strict key validator. */
+const validKeys = (arr, predicate) => Array.isArray(arr) ? arr.filter(predicate) : [];
 
 function load() {
   try {
     const raw = localStorage.getItem('ss_data');
     if (raw) {
       const d = JSON.parse(raw);
-      if (d && typeof d === 'object') {
-        state.absences       = new Set(stringsOnly(d.a));
-        state.cancellations  = new Set(stringsOnly(d.c));
-        state.customHolidays = new Set(stringsOnly(d.h));
-        state.extras         = new Set(stringsOnly(d.e));
+      if (d && typeof d === 'object' && !Array.isArray(d)) {
+        state.absences       = new Set(validKeys(d.a, isValidClassKey));
+        state.cancellations  = new Set(validKeys(d.c, isValidClassKey));
+        state.customHolidays = new Set(validKeys(d.h, isValidDateKey));
+        state.extras         = new Set(validKeys(d.e, isValidExtraKey));
       }
     }
   } catch (_) { /* fallback to defaults */ }
@@ -956,10 +972,31 @@ function importBackup(file) {
   reader.onload = e => {
     try {
       const d = JSON.parse(e.target.result);
-      state.absences       = new Set(stringsOnly(d.absences || d.a));
-      state.cancellations  = new Set(stringsOnly(d.cancellations || d.c));
-      state.customHolidays = new Set(stringsOnly(d.customHolidays || d.h));
-      state.extras         = new Set(stringsOnly(d.extras || d.e));
+      if (!d || typeof d !== 'object' || Array.isArray(d)) {
+        toast('Invalid file');
+        return;
+      }
+      const hasOwn = k => Object.prototype.hasOwnProperty.call(d, k);
+      const hasAny = ['absences', 'a', 'cancellations', 'c', 'customHolidays', 'h', 'extras', 'e'].some(hasOwn);
+      if (!hasAny) {
+        toast('Invalid file');
+        return;
+      }
+      const readArr = (longKey, shortKey) => {
+        const val = hasOwn(longKey) ? d[longKey] : d[shortKey];
+        if (val !== undefined && !Array.isArray(val)) throw new TypeError('Invalid field type');
+        return val;
+      };
+      const absences       = validKeys(readArr('absences', 'a'), isValidClassKey);
+      const cancellations  = validKeys(readArr('cancellations', 'c'), isValidClassKey);
+      const customHolidays = validKeys(readArr('customHolidays', 'h'), isValidDateKey);
+      const extras         = validKeys(readArr('extras', 'e'), isValidExtraKey);
+
+      state.absences       = new Set(absences);
+      state.cancellations  = new Set(cancellations);
+      state.customHolidays = new Set(customHolidays);
+      state.extras         = new Set(extras);
+      migrateExtras();
       save();
       toast('Backup restored');
       if (activeView === 'dashboard') renderDash(); else renderToday();
