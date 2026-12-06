@@ -729,7 +729,7 @@ function showDotInfo(el) {
         <div class="dot-info-date">${dateStr}</div>
         <div class="dot-info-period">${perLabel}</div>
       </div>
-      <button class="dot-info-close" onclick="closeDotInfo()">✕</button>
+      <button class="dot-info-close" onclick="closeDotInfo()" aria-label="Close class details">✕</button>
     </div>
     <div class="dot-info-status ${statusClass}">${statusIcon} ${status}</div>
     <div class="dot-info-actions">${actions}</div>`;
@@ -892,7 +892,7 @@ function showActionOverlay(mode, data) {
           <div class="action-sheet-title">${s.name}</div>
           <div class="action-sheet-sub">${dateStr}</div>
         </div>
-        <button class="action-sheet-close" onclick="closeActionOverlay()">\u2715</button>
+        <button class="action-sheet-close" onclick="closeActionOverlay()" aria-label="Close action menu">\u2715</button>
       </div>
       <div class="action-sheet-btns">${btns}</div>`;
 
@@ -906,7 +906,7 @@ function showActionOverlay(mode, data) {
           <div class="action-sheet-title">Add extra class</div>
           <div class="action-sheet-sub">${DAY_NAMES[d.getDay()]}, ${d.getDate()} ${MONTH_SHORT[d.getMonth()]}</div>
         </div>
-        <button class="action-sheet-close" onclick="closeActionOverlay()">\u2715</button>
+        <button class="action-sheet-close" onclick="closeActionOverlay()" aria-label="Close action menu">\u2715</button>
       </div>
       <div class="pick-grid">
         ${Object.entries(SUBJECTS).map(([code, s]) => {
@@ -1147,6 +1147,18 @@ function init() {
       navDay(dx > 0 ? 1 : -1);
     }
   }, { passive: true });
+
+  // Escape key closes active overlays in priority order
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    if (document.getElementById('dp-overlay').classList.contains('active')) {
+      dismissDatePicker();
+    } else if (isOverlayOpen()) {
+      closeActionOverlay();
+    } else if (document.getElementById('subject-modal').classList.contains('active')) {
+      closeModal();
+    }
+  });
 
   // Android/iOS installed PWA back gesture handling — leave normal browser tabs unintercepted
   if (isStandalonePWA()) {
